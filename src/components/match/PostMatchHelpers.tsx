@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import type { MatchSnapshot, MatchEvent } from "./types";
+import type { MatchSnapshot, MatchEvent, TeamMatchStats } from "./types";
 import { getPlayerName } from "./helpers";
 import { Badge } from "../ui";
 import { Circle, Star } from "lucide-react";
@@ -39,6 +39,80 @@ export function QuickStat({
         <div className="h-full bg-indigo-500" style={{ width: `${100 - pct}%` }} />
       </div>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Team stats — the engine's totals for both sides, side by side
+// ---------------------------------------------------------------------------
+
+const NO_PASSES = "–";
+
+/** Share of attempted passes that were completed, as a whole percentage; null with no attempts. */
+export function passAccuracyPct(
+  stats: Pick<TeamMatchStats, "passes_completed" | "passes_intercepted">,
+): number | null {
+  const attempted = stats.passes_completed + stats.passes_intercepted;
+  return attempted === 0 ? null : Math.round((stats.passes_completed / attempted) * 100);
+}
+
+const NO_STATS: TeamMatchStats = {
+  goals: 0,
+  shots: 0,
+  shots_on_target: 0,
+  shots_off_target: 0,
+  shots_blocked: 0,
+  passes_completed: 0,
+  passes_intercepted: 0,
+  tackles: 0,
+  interceptions: 0,
+  fouls: 0,
+  corners: 0,
+  free_kicks: 0,
+  penalties: 0,
+  yellow_cards: 0,
+  red_cards: 0,
+  possession_ticks: 0,
+};
+
+/**
+ * The post-match stat rows. Every number is the engine's own count from the snapshot: the
+ * screen presents them and recounts nothing (only the pass-accuracy ratio is derived here).
+ */
+export function PostMatchTeamStats({ snapshot }: { snapshot: MatchSnapshot }) {
+  const { t } = useTranslation();
+  const home = snapshot.home_stats ?? NO_STATS;
+  const away = snapshot.away_stats ?? NO_STATS;
+  const homePass = passAccuracyPct(home);
+  const awayPass = passAccuracyPct(away);
+  const passTotal = (homePass ?? 0) + (awayPass ?? 0);
+  const passBarShare = passTotal === 0 ? 50 : ((homePass ?? 0) / passTotal) * 100;
+
+  return (
+    <>
+      <QuickStat label={t("match.shots")} home={home.shots} away={away.shots} />
+      <QuickStat
+        label={t("match.shotsOnTarget")}
+        home={home.shots_on_target}
+        away={away.shots_on_target}
+      />
+      <QuickStat
+        label={t("match.passAccuracy")}
+        home={homePass === null ? NO_PASSES : `${homePass}%`}
+        away={awayPass === null ? NO_PASSES : `${awayPass}%`}
+        homePct={passBarShare}
+      />
+      <QuickStat label={t("match.tackles")} home={home.tackles} away={away.tackles} />
+      <QuickStat
+        label={t("match.interceptions")}
+        home={home.interceptions}
+        away={away.interceptions}
+      />
+      <QuickStat label={t("match.fouls")} home={home.fouls} away={away.fouls} />
+      <QuickStat label={t("match.corners")} home={home.corners} away={away.corners} />
+      <QuickStat label={t("match.yellowCards")} home={home.yellow_cards} away={away.yellow_cards} />
+      <QuickStat label={t("match.redCards")} home={home.red_cards} away={away.red_cards} />
+    </>
   );
 }
 

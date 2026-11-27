@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use super::{LiveMatchState, MatchPhase, MatchSnapshot, PenaltyShootoutSnapshot};
+use crate::report::TeamStats;
 
 // ---------------------------------------------------------------------------
 // Snapshot generation — read-only view of match state for the UI
@@ -79,15 +80,18 @@ impl LiveMatchState {
             None
         };
 
-        let player_ratings = if self.phase == MatchPhase::Finished {
-            self.report_from(self.events.clone())
+        // The final report is built once and feeds both the ratings and the team stats.
+        let (player_ratings, home_stats, away_stats) = if self.phase == MatchPhase::Finished {
+            let report = self.report_from(self.events.clone());
+            let ratings = report
                 .player_stats
                 .into_iter()
                 .filter(|(_, stats)| stats.rating > 0.0)
                 .map(|(id, stats)| (id, stats.rating))
-                .collect()
+                .collect();
+            (ratings, report.home_stats, report.away_stats)
         } else {
-            HashMap::new()
+            (HashMap::new(), TeamStats::default(), TeamStats::default())
         };
 
         MatchSnapshot {
@@ -116,6 +120,8 @@ impl LiveMatchState {
             sent_off: self.sent_off.clone(),
             penalty_shootout,
             player_ratings,
+            home_stats,
+            away_stats,
         }
     }
 }

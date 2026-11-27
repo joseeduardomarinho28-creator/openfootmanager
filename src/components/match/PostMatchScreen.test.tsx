@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import PostMatchScreen, { computeGoalSources } from "./PostMatchScreen";
 import { makeGameState, makeSnapshot } from "./matchScreenFixtures";
-import type { MatchEvent } from "./types";
+import type { MatchEvent, TeamMatchStats } from "./types";
 import { ThemeProvider } from "../../context/ThemeContext";
 
 vi.mock("@tauri-apps/api/core", () => ({
@@ -74,6 +74,50 @@ vi.mock("react-i18next", () => ({
     },
   }),
 }));
+
+function teamStats(overrides: Partial<TeamMatchStats> = {}): TeamMatchStats {
+  return {
+    goals: 0,
+    shots: 0,
+    shots_on_target: 0,
+    shots_off_target: 0,
+    shots_blocked: 0,
+    passes_completed: 0,
+    passes_intercepted: 0,
+    tackles: 0,
+    interceptions: 0,
+    fouls: 0,
+    corners: 0,
+    free_kicks: 0,
+    penalties: 0,
+    yellow_cards: 0,
+    red_cards: 0,
+    possession_ticks: 0,
+    ...overrides,
+  };
+}
+
+function renderPostMatch(snapshot: ReturnType<typeof makeSnapshot>): void {
+  render(
+    <ThemeProvider>
+      <PostMatchScreen
+        snapshot={snapshot}
+        gameState={makeGameState()}
+        userSide="Home"
+        isSpectator={false}
+        importantEvents={[]}
+        onContinue={() => {}}
+        onFinish={() => {}}
+      />
+    </ThemeProvider>,
+  );
+}
+
+/** The [home, away] values printed on either side of a stat's label. */
+function statRow(label: string): [string | null, string | null] {
+  const row = screen.getByText(label).parentElement;
+  return [row?.firstElementChild?.textContent ?? null, row?.lastElementChild?.textContent ?? null];
+}
 
 describe("PostMatchScreen", (): void => {
   it("renders the Team Talk tab by default for a manager", (): void => {
@@ -195,6 +239,76 @@ describe("PostMatchScreen", (): void => {
 
     expect(screen.getByText("match.scorers")).toBeInTheDocument();
     expect(screen.getByText("match.quickStats")).toBeInTheDocument();
+  });
+
+  /**
+   * Given a finished match whose snapshot carries the engine's team stats, and whose event log
+   * would add up to different shots
+   * When the Match Report tab renders
+   * Then each stat row shows the engine's numbers for both teams, not a recount of the events
+   */
+  it("shows the engine's team stats instead of recounting events", (): void => {
+    const snapshot = {
+      ...makeSnapshot(),
+      home_stats: teamStats({
+        shots: 14,
+        shots_on_target: 6,
+        passes_completed: 300,
+        passes_intercepted: 100,
+        tackles: 12,
+        interceptions: 9,
+        fouls: 11,
+        corners: 5,
+        yellow_cards: 2,
+        red_cards: 1,
+      }),
+      away_stats: teamStats({
+        shots: 8,
+        shots_on_target: 3,
+        passes_completed: 180,
+        passes_intercepted: 20,
+        tackles: 15,
+        interceptions: 7,
+        fouls: 13,
+        corners: 2,
+        yellow_cards: 3,
+        red_cards: 0,
+      }),
+      events: [
+        { minute: 10, event_type: "ShotSaved", side: "Home" as const, zone: "x" },
+        { minute: 20, event_type: "Foul", side: "Away" as const, zone: "x" },
+        { minute: 30, event_type: "Corner", side: "Away" as const, zone: "x" },
+      ].map((e) => ({ ...e, player_id: null, secondary_player_id: null })),
+    };
+    renderPostMatch(snapshot);
+    fireEvent.click(screen.getByText("match.matchReport"));
+
+    expect(statRow("match.shots")).toEqual(["14", "8"]);
+    expect(statRow("match.shotsOnTarget")).toEqual(["6", "3"]);
+    expect(statRow("match.passAccuracy")).toEqual(["75%", "90%"]);
+    expect(statRow("match.tackles")).toEqual(["12", "15"]);
+    expect(statRow("match.interceptions")).toEqual(["9", "7"]);
+    expect(statRow("match.fouls")).toEqual(["11", "13"]);
+    expect(statRow("match.corners")).toEqual(["5", "2"]);
+    expect(statRow("match.yellowCards")).toEqual(["2", "3"]);
+    expect(statRow("match.redCards")).toEqual(["1", "0"]);
+  });
+
+  /**
+   * Given a team that attempted no passes
+   * When the Match Report tab renders
+   * Then its pass accuracy is a dash, not 0%
+   */
+  it("shows a dash for the pass accuracy of a team with no passes", (): void => {
+    const snapshot = {
+      ...makeSnapshot(),
+      home_stats: teamStats(),
+      away_stats: teamStats({ passes_completed: 50, passes_intercepted: 50 }),
+    };
+    renderPostMatch(snapshot);
+    fireEvent.click(screen.getByText("match.matchReport"));
+
+    expect(statRow("match.passAccuracy")).toEqual(["–", "50%"]);
   });
 
   /**

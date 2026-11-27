@@ -11,7 +11,7 @@ import MatchEventSideBadge from "./MatchEventSideBadge";
 import { getEventDisplay, getPlayerName, makeTeamFallback } from "./helpers";
 import { getTalkIcon } from "./TeamTalkIcons";
 import { Badge, TeamLogo, ThemeToggle } from "../ui";
-import { QuickStat, renderScorers, PlayerRatingsPanel } from "./PostMatchHelpers";
+import { PostMatchTeamStats, renderScorers, PlayerRatingsPanel } from "./PostMatchHelpers";
 import { PossessionDonut } from "./PostMatchCharts";
 import {
   Trophy,
@@ -151,24 +151,6 @@ export default function PostMatchScreen({
       "Injury",
     ].includes(e.event_type),
   );
-
-  const homeEvents = snapshot.events.filter((e) => e.side === "Home");
-  const awayEvents = snapshot.events.filter((e) => e.side === "Away");
-  const countType = (events: MatchEvent[], type: string) =>
-    events.filter((e) => e.event_type === type).length;
-
-  const homeShots =
-    countType(homeEvents, "Goal") +
-    countType(homeEvents, "PenaltyGoal") +
-    countType(homeEvents, "ShotSaved") +
-    countType(homeEvents, "ShotOffTarget") +
-    countType(homeEvents, "ShotBlocked");
-  const awayShots =
-    countType(awayEvents, "Goal") +
-    countType(awayEvents, "PenaltyGoal") +
-    countType(awayEvents, "ShotSaved") +
-    countType(awayEvents, "ShotOffTarget") +
-    countType(awayEvents, "ShotBlocked");
 
   const suggestedTalks: TeamTalkTone[] =
     resultType === "win"
@@ -587,17 +569,7 @@ export default function PostMatchScreen({
                   label={t("match.possession")}
                 />
               </div>
-              <QuickStat label={t("match.shots")} home={homeShots} away={awayShots} />
-              <QuickStat
-                label={t("match.fouls")}
-                home={countType(homeEvents, "Foul")}
-                away={countType(awayEvents, "Foul")}
-              />
-              <QuickStat
-                label={t("match.corners")}
-                home={countType(homeEvents, "Corner")}
-                away={countType(awayEvents, "Corner")}
-              />
+              <PostMatchTeamStats snapshot={snapshot} />
             </div>
 
             {/* Key Events */}

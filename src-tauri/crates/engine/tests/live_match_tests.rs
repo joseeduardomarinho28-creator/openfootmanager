@@ -210,6 +210,62 @@ fn snapshot_contains_valid_data() {
     assert_eq!(snap.max_subs, 5);
 }
 
+/// Given a finished live match, When snapshotted, Then each side's team stats are the ones the
+/// final report gives it, so the post-match screen shows the engine's numbers instead of
+/// recounting events; a snapshot taken mid-match carries none.
+#[test]
+fn a_finished_snapshot_carries_the_team_stats_of_the_final_report() {
+    let mut state = make_live_match(false);
+    let mut rng = seeded_rng(9);
+    for _ in 0..30 {
+        state.step_minute(&mut rng);
+    }
+    let live = state.snapshot();
+    assert_eq!(live.home_stats.passes_completed, 0);
+    assert_eq!(live.away_stats.passes_completed, 0);
+    run_to_finish(&mut state, &mut rng);
+
+    let snap = state.snapshot();
+    let report = state.into_report();
+    for (from_snapshot, from_report) in [
+        (&snap.home_stats, &report.home_stats),
+        (&snap.away_stats, &report.away_stats),
+    ] {
+        assert_eq!(from_snapshot.shots, from_report.shots);
+        assert_eq!(from_snapshot.shots_on_target, from_report.shots_on_target);
+        assert_eq!(from_snapshot.passes_completed, from_report.passes_completed);
+        assert_eq!(
+            from_snapshot.passes_intercepted,
+            from_report.passes_intercepted
+        );
+        assert_eq!(from_snapshot.tackles, from_report.tackles);
+        assert_eq!(from_snapshot.interceptions, from_report.interceptions);
+        assert_eq!(from_snapshot.yellow_cards, from_report.yellow_cards);
+        assert_eq!(from_snapshot.red_cards, from_report.red_cards);
+    }
+    // A whole match always produces passing, so the stats really were filled.
+    assert!(snap.home_stats.passes_completed + snap.away_stats.passes_completed > 0);
+}
+
+/// Given a snapshot saved before team stats existed, When it is loaded, Then it still
+/// deserializes and both sides start from zeroed stats (old saves must keep loading).
+#[test]
+fn a_snapshot_saved_without_team_stats_still_loads() {
+    let mut state = make_live_match(false);
+    let mut rng = seeded_rng(9);
+    for _ in 0..5 {
+        state.step_minute(&mut rng);
+    }
+    let mut json = serde_json::to_value(state.snapshot()).expect("snapshot serializes");
+    let object = json.as_object_mut().expect("snapshot is an object");
+    object.remove("home_stats");
+    object.remove("away_stats");
+
+    let loaded: MatchSnapshot = serde_json::from_value(json).expect("old snapshot loads");
+    assert_eq!(loaded.home_stats.shots, 0);
+    assert_eq!(loaded.away_stats.tackles, 0);
+}
+
 /// Given a finished live match, When snapshotted, Then every starter has the
 /// rating the final report gives him; a snapshot taken mid-match carries none.
 #[test]

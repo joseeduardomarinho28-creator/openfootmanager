@@ -13,7 +13,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 pub(crate) use observation::AiObservation;
 
 use crate::event::MatchEvent;
-use crate::report::MatchReport;
+use crate::report::{MatchReport, TeamStats};
 use crate::types::{
     MatchConfig, PlayStyle, PlayerData, PlayerRole, Position, Side, TacticalDial, TeamData, Zone,
 };
@@ -188,6 +188,14 @@ pub struct MatchSnapshot {
     /// empty while it is live so a snapshot stays cheap to build every minute.
     #[serde(default)]
     pub player_ratings: HashMap<String, f32>,
+    /// The home side's team totals (shots on target, passes, tackles, cards...), the same ones
+    /// the final report holds. Filled once the match is over; zeroed while it is live, like
+    /// `player_ratings`, so building a snapshot every minute stays cheap.
+    #[serde(default)]
+    pub home_stats: TeamStats,
+    /// The away side's team totals; see `home_stats`.
+    #[serde(default)]
+    pub away_stats: TeamStats,
 }
 
 // ---------------------------------------------------------------------------

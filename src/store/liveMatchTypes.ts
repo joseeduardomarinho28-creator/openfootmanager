@@ -97,6 +97,29 @@ export interface ShootoutOrder {
   kickers: number;
 }
 
+/**
+ * One side's match totals as the engine counts them (`TeamStats` in `engine/src/report.rs`).
+ * Present on a snapshot once the match is over; the screens show these and never recount events.
+ */
+export interface TeamMatchStats {
+  goals: number;
+  shots: number;
+  shots_on_target: number;
+  shots_off_target: number;
+  shots_blocked: number;
+  passes_completed: number;
+  passes_intercepted: number;
+  tackles: number;
+  interceptions: number;
+  fouls: number;
+  corners: number;
+  free_kicks: number;
+  penalties: number;
+  yellow_cards: number;
+  red_cards: number;
+  possession_ticks: number;
+}
+
 export interface MatchSnapshot {
   phase: string;
   current_minute: number;
@@ -124,6 +147,9 @@ export interface MatchSnapshot {
   penalty_shootout?: PenaltyShootoutSnapshot | null;
   /** Engine marks out of ten by player id; filled once the match is over. */
   player_ratings?: Record<string, number>;
+  /** Engine team totals per side; filled once the match is over, zeroed while it is live. */
+  home_stats?: TeamMatchStats;
+  away_stats?: TeamMatchStats;
 }
 
 export interface MinuteResult {
